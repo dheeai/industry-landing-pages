@@ -1,4 +1,4 @@
-name: Deploy Astro site to GitHub Pages
+name: Deploy Astro landing pages to dhee.studio VM
 
 on:
   push:
@@ -10,19 +10,32 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: dhee-landing-pages-vm
+  cancel-progress: false
+
+env:
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://dhee.studio' }}
+  PUBLIC_BASE_PATH: ${{ vars.PUBLIC_BASE_PATH || '/industries' }}
+  VM_HOST: ${{ secrets.VM_HOST }}
+  VM_USER: ${{ vars.VM_USER || 'deploy' }}
 
 jobs:
-  build:
+  build-and-deploy:
+    name: Build and sync /industries/* to dhee.studio VM
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate deploy configuration
+        run: |
+          test -n "${VM_HOST}" || { echo "Set GitHub secret VM_HOST"; exit 1; }
+          test -n "${VM_USER}" || { echo "Set repository variable VM_USER"; exit 1; }
+          test -n "${VM_SSH_PRIVATE_KEY}" || { echo "Set GitHub secret VM_SSH_PRIVATE_KEY"; exit 1; }
+        env:
+          VM_SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -36,31 +49,50 @@ jobs:
       - name: Validate content configs and assets
         run: npm run check:content
 
-      - name: Build static site
+      - name: Build static site for dhee.studio/industries
         run: npm run build
 
-      - name: Verify critical routes and disable Jekyll
+      - name: Verify critical built routes
         run: |
-          touch dist/.nojekyll
           for route in machinery/index.html robotics/index.html pharma/index.html multiply-labs/index.html multiply-labs-de/index.html; do
             test -f "dist/$route" || { echo "Missing built route: dist/$route"; exit 1; }
           done
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+      - name: Package static release archive
+        run: tar -czf /tmp/dhee-landing-pages-dist.tar.gz -C dist .
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
+      - name: Prepare SSH
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "${VM_SSH_PRIVATE_KEY}" > ~/.ssh/dhee_website_vm
+          chmod 600 ~/.ssh/dhee_website_vm
+          ssh-keyscan -H "${VM_HOST}" >> ~/.ssh/known_hosts
+        env:
+          VM_SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Atomically sync static bundle to GCP VM
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i ~/.ssh/dhee_website_vm -o IdentitiesOnly=yes)
+          RELEASE_DIR="/opt/dhee-landing-pages/releases/${GITHUB_SHA}"
+          scp "${SSH_OPTS[@]}" /tmp/dhee-landing-pages-dist.tar.gz "${VM_USER}@${VM_HOST}:/tmp/dhee-landing-pages-dist.tar.gz"
+          ssh "${SSH_OPTS[@]}" "${VM_USER}@${VM_HOST}" "
+            set -euo pipefail
+            mkdir -p '${RELEASE_DIR}'
+            tar -xzf /tmp/dhee-landing-pages-dist.tar.gz -C '${RELEASE_DIR}'
+            rm -f /tmp/dhee-landing-pages-dist.tar.gz
+            if [ -d /opt/dhee-landing-pages/dist ] && [ ! -L /opt/dhee-landing-pages/dist ]; then
+              rm -rf /opt/dhee-landing-pages/dist
+            fi
+            ln -sfn '${RELEASE_DIR}' /opt/dhee-landing-pages/dist.next
+            mv -Tf /opt/dhee-landing-pages/dist.next /opt/dhee-landing-pages/dist
+            ls -dt /opt/dhee-landing-pages/releases/* 2>/dev/null | tail -n +6 | xargs -r rm -rf
+          "
+
+      - name: Verify live routes on dhee.studio
+        run: |
+          set -euo pipefail
+          for path in /industries/machinery/ /industries/robotics/ /industries/pharma/; do
+            curl -fsSI "${PUBLIC_SITE_URL}${path}" | head -n 1
+          done
