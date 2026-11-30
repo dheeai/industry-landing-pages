@@ -13,7 +13,7 @@ const publicAsset = (path: string) => (path.startsWith('http') ? path : `${impor
 <footer class="site-footer" data-section-tone="dark">
   <div class="shell">
     <div class="footer-main">
-      <a class="brand" href="https://dhee.studio/" target="_blank" rel="noreferrer" aria-label="DHEE Studio home">
+      <a class="brand" href="https://dhee.studio/" aria-label="DHEE Studio home">
         <span class="brand-mark-wrap" aria-hidden="true">
           <img class="brand-mark" src={publicAsset('/images/dhee-mark-white.png')} alt="" />
         </span>
@@ -24,6 +24,10 @@ const publicAsset = (path: string) => (path.startsWith('http') ? path : `${impor
 
       <div class="footer-links">
         <a href={`${import.meta.env.BASE_URL}machinery/`}>Machinery</a>
+        <a href={`${import.meta.env.BASE_URL}robotics/`}>Robotics</a>
+        <a href={`${import.meta.env.BASE_URL}pharma/`}>Pharma</a>
+        <a href="https://dhee.studio/work">Studio Work</a>
+        <a href={`https://dhee.studio/contact?source=${encodeURIComponent(page.slug)}`}>Get a free sample</a>
         <a href={page.cta.email.href} data-analytics="email_click">{page.cta.email.label} ↗</a>
         {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer">{page.ui?.privacyLabel ?? 'Privacy'}</a>}
         {analyticsEnabled && (

@@ -6,6 +6,7 @@ import StudioFooter from '../components/StudioFooter.astro';
 import FloatingChrome from '../components/FloatingChrome.astro';
 import type { LandingPage as PageData } from '../content/schema';
 import { resolveThemeStyle } from '../content/schema';
+import { buildLandingJsonLd } from '../lib/seo-jsonld';
 
 interface Props {
   page: PageData;
@@ -38,11 +39,13 @@ const railItems = [
   { id: 'faq', label: 'FAQ' }
 ];
 
-const canonicalUrl = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${page.slug}/`, Astro.site).toString();
+const siteOrigin = Astro.site ?? new URL('https://dhee.studio');
+const canonicalUrl = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${page.slug}/`, siteOrigin).toString();
 const shareImage = page.hero.image?.startsWith('http')
   ? page.hero.image
-  : new URL(publicAsset(page.hero.image ?? '/images/industrial-machine-hero.jpg'), Astro.site).toString();
+  : new URL(publicAsset(page.hero.image ?? '/images/industrial-machine-hero.jpg'), siteOrigin).toString();
 const themeStyle = resolveThemeStyle(page);
+const jsonLdPayload = buildLandingJsonLd(page, canonicalUrl, siteOrigin);
 ---
 <!doctype html>
 <html lang={page.language} data-page-slug={page.slug} data-page-type={page.pageType} style={themeStyle}>
@@ -52,6 +55,15 @@ const themeStyle = resolveThemeStyle(page);
     <meta name="description" content={page.seo.description} />
     {page.seo.noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonicalUrl} />
+    {page.languageVariants && page.languageVariants.length > 1 &&
+      page.languageVariants.map((variant) => (
+        <link
+          rel="alternate"
+          hreflang={variant.language}
+          href={new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${variant.slug}/`, siteOrigin).toString()}
+        />
+      ))}
+    <script type="application/ld+json" set:html={jsonLdPayload} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={page.seo.title} />
     <meta property="og:description" content={page.seo.description} />
