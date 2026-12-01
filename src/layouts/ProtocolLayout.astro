@@ -2,6 +2,7 @@
 import '../styles/protocol-system.css';
 import type { LandingPage as PageData } from '../content/schema';
 import { resolveProtocolThemeStyle } from '../content/schema';
+import { buildLandingJsonLd } from '../lib/seo-jsonld';
 
 interface Props {
   page: PageData;
@@ -23,11 +24,15 @@ const navItems = [
   { label: 'Contact', href: '#contact' }
 ];
 
-const canonicalUrl = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${page.slug}/`, Astro.site).toString();
+const siteOrigin = Astro.site ?? new URL('https://dhee.studio');
+const canonicalUrl = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${page.slug}/`, siteOrigin).toString();
 const shareImage = page.hero.image?.startsWith('http')
   ? page.hero.image
-  : new URL(publicAsset(page.hero.image ?? '/images/industrial-machine-hero.jpg'), Astro.site).toString();
+  : new URL(publicAsset(page.hero.image ?? '/images/industrial-machine-hero.jpg'), siteOrigin).toString();
 const themeStyle = resolveProtocolThemeStyle(page);
+const jsonLdPayload = buildLandingJsonLd(page, canonicalUrl, siteOrigin);
+const studioHomeUrl = new URL('/', siteOrigin).toString();
+const studioSampleUrl = new URL(`/contact?source=${encodeURIComponent(page.slug)}`, siteOrigin).toString();
 ---
 <!doctype html>
 <html lang={page.language} data-page-slug={page.slug} data-page-type={page.pageType} data-layout="protocol" style={themeStyle || undefined}>
@@ -37,6 +42,15 @@ const themeStyle = resolveProtocolThemeStyle(page);
     <meta name="description" content={page.seo.description} />
     {page.seo.noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonicalUrl} />
+    {page.languageVariants && page.languageVariants.length > 1 &&
+      page.languageVariants.map((variant) => (
+        <link
+          rel="alternate"
+          hreflang={variant.language}
+          href={new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${variant.slug}/`, siteOrigin).toString()}
+        />
+      ))}
+    <script type="application/ld+json" set:html={jsonLdPayload} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={page.seo.title} />
     <meta property="og:description" content={page.seo.description} />
@@ -62,7 +76,7 @@ const themeStyle = resolveProtocolThemeStyle(page);
 
     <header class="p-header" data-p-header>
       <div class="p-wrap p-header-inner">
-        <a class="p-brand" href="https://dhee.studio/" target="_blank" rel="noreferrer" aria-label="DHEE Studio home">
+        <a class="p-brand" href={studioHomeUrl} aria-label="DHEE Studio home">
           <img class="p-logo-mark" src={publicAsset('/images/dhee-mark-black.png')} alt="" />
           <span class="p-word">DHEE<b>.</b></span>
           <span class="p-brand-tag">{page.presentation?.practiceName ?? page.segment}</span>
@@ -107,7 +121,7 @@ const themeStyle = resolveProtocolThemeStyle(page);
       <div class="p-wrap">
         <div class="p-footer-top">
           <div class="p-footer-brand">
-            <a class="p-brand" href="https://dhee.studio/" target="_blank" rel="noreferrer" aria-label="DHEE Studio home">
+            <a class="p-brand" href={studioHomeUrl} aria-label="DHEE Studio home">
               <img class="p-logo-mark" src={publicAsset('/images/dhee-mark-white.png')} alt="" />
               <span class="p-word">DHEE<b>.</b></span>
             </a>
@@ -120,13 +134,16 @@ const themeStyle = resolveProtocolThemeStyle(page);
               <li><a href={`${import.meta.env.BASE_URL}machinery/`}>Machinery</a></li>
               <li><a href={`${import.meta.env.BASE_URL}robotics/`}>Robotics</a></li>
               <li><a href={`${import.meta.env.BASE_URL}pharma/`}>Pharma &amp; Life Sciences</a></li>
-              <li><a href={`${import.meta.env.BASE_URL}multiply-labs/`}>Multiply Labs</a></li>
+              <li><a href={new URL('/work', siteOrigin).toString()}>Studio Work</a></li>
+              <li><a href={new URL('/capabilities', siteOrigin).toString()}>Capabilities</a></li>
+              <li><a href={new URL('/trust', siteOrigin).toString()}>Trust &amp; QA</a></li>
             </ul>
           </div>
 
           <div class="p-footer-col">
             <h4>Connect</h4>
             <ul>
+              <li><a href={studioSampleUrl} data-analytics="sample_request_click">Get a free video sample</a></li>
               <li><a href={page.cta.calendar.href} target="_blank" rel="noreferrer" data-analytics="calendar_click">{page.cta.calendar.label} ↗</a></li>
               <li><a href={page.cta.email.href} data-analytics="email_click">{page.cta.email.label} ↗</a></li>
               {privacyUrl && <li><a href={privacyUrl} target="_blank" rel="noreferrer">{page.ui?.privacyLabel ?? 'Privacy'}</a></li>}
