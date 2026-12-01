@@ -13,18 +13,17 @@ permissions:
 
 concurrency:
   group: dhee-landing-pages-vm
-  cancel-progress: false
-
-env:
-  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://dhee.studio' }}
-  PUBLIC_BASE_PATH: ${{ vars.PUBLIC_BASE_PATH || '/industries' }}
-  VM_HOST: ${{ secrets.VM_HOST }}
-  VM_USER: ${{ vars.VM_USER || 'deploy' }}
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
     name: Build and sync /industries/* to dhee.studio VM
     runs-on: ubuntu-latest
+    env:
+      PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://dhee.studio' }}
+      PUBLIC_BASE_PATH: ${{ vars.PUBLIC_BASE_PATH || '/industries' }}
+      VM_HOST: ${{ secrets.VM_HOST }}
+      VM_USER: ${{ vars.VM_USER || 'deploy' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
