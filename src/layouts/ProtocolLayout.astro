@@ -26,11 +26,17 @@ const navItems = [
 
 const siteOrigin = Astro.site ?? new URL('https://dhee.studio');
 const canonicalUrl = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${page.slug}/`, siteOrigin).toString();
-const shareImage = page.hero.image?.startsWith('http')
-  ? page.hero.image
-  : new URL(publicAsset(page.hero.image ?? '/images/industrial-machine-hero.jpg'), siteOrigin).toString();
+const rawSharePath =
+  page.slug === 'robotics'
+    ? '/images/robotics-hero-og.png'
+    : page.hero.image?.endsWith('.svg')
+      ? '/images/industrial-machine-hero.jpg'
+      : (page.hero.image ?? '/images/industrial-machine-hero.jpg');
+const shareImage = rawSharePath.startsWith('http')
+  ? rawSharePath
+  : new URL(publicAsset(rawSharePath), siteOrigin).toString();
 const themeStyle = resolveProtocolThemeStyle(page);
-const jsonLdPayload = buildLandingJsonLd(page, canonicalUrl, siteOrigin);
+const jsonLdPayload = buildLandingJsonLd(page, canonicalUrl, siteOrigin, shareImage);
 const studioHomeUrl = new URL('/', siteOrigin).toString();
 const studioSampleUrl = new URL(`/contact?source=${encodeURIComponent(page.slug)}`, siteOrigin).toString();
 ---
